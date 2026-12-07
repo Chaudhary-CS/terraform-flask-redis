@@ -54,7 +54,7 @@ jobs:
       - name: Build application image
         run: |
           docker build -t "$IMAGE" app
-          docker image ls flask-redis-app
+          docker image ls flask-redis-app --format 'table {{.Repository}}:{{.Tag}}\t{{.ID}}\t{{.Size}}'
           echo "Built image ID: $(docker image inspect -f '{{.Id}}' "$IMAGE")"
 
       - name: Smoke test the image
