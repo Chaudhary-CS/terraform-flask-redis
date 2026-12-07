@@ -10,8 +10,10 @@ cd "$(dirname "$0")"
 APP_URL="${APP_URL:-http://localhost:${TF_VAR_app_host_port:-8000}}"
 HITS="${HITS:-5}"
 
-pass() { printf '  \033[32mPASS\033[0m %s\n' "$1"; }
-fail() { printf '  \033[31mFAIL\033[0m %s\n' "$1"; exit 1; }
+# Colour only when writing to a terminal (keeps CI logs and summaries clean)
+if [ -t 1 ]; then GREEN=$'\033[32m'; RED=$'\033[31m'; RESET=$'\033[0m'; else GREEN=; RED=; RESET=; fi
+pass() { printf '  %sPASS%s %s\n' "$GREEN" "$RESET" "$1"; }
+fail() { printf '  %sFAIL%s %s\n' "$RED" "$RESET" "$1"; exit 1; }
 
 wait_healthy() {
   for _ in $(seq 1 30); do
