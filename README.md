@@ -9,17 +9,18 @@ A small Flask app counts page visits in Redis. Terraform creates both containers
 Docker network, and a named volume for Redis. Redis runs with append-only persistence (AOF), so if
 the Redis container is lost, `terraform apply` brings it back and the counter is still there.
 
-Why it matters: in production the app containers are disposable but the database is not. Keeping
-the data on a volume, separate from the container, and letting Terraform rebuild the container from
-code is a common way to recover from a crashed or replaced database without losing data.
+In real deployments the app containers can be thrown away and replaced, but the database data
+can't. Keeping the data on a volume, separate from the container, and letting Terraform rebuild the
+container from code is a common way to recover from a crashed or replaced database without losing data.
 
 ## What Terraform creates
 
 - `flask-redis-net`: user-defined bridge network for both containers
 - `redis-data`: named volume mounted at `/data` in Redis (holds the AOF files)
 - `redis`: Redis 7 with `--appendonly yes`, no port published to the host
-- `flask-app`: the Flask app (built from `app/`), connects to Redis using the hostname `redis`,
-  published on `127.0.0.1:8000` only
+- `flask-app`: the Flask app, connects to Redis using the hostname `redis`, published on
+  `127.0.0.1:8000` only. Locally Terraform builds its image from `app/`; in CI it uses the image the
+  pipeline built (see below)
 
 App endpoints: `/` increments and returns the counter, `/count` reads it, `/health` checks the
 Redis connection and that AOF is on.
@@ -74,7 +75,7 @@ are needed.
 1. Check out the repo, install Terraform, print tool versions
 2. Check Python syntax, `docker build` the app image as `flask-redis-app:<commit-sha>`, smoke test it
 3. `terraform init`, `fmt -check`, `validate`, `plan`, `apply`. The pipeline sets `TF_VAR_app_image` so
-   Terraform deploys that exact image instead of building its own
+   Terraform deploys that image instead of building its own
 4. Show the running containers, network and volume, and check that `flask-app` runs the image built in step 2
 5. Run `test.sh` (results are also written to the run summary)
 6. `terraform plan -detailed-exitcode` to confirm there is no drift
@@ -85,3 +86,4 @@ are needed.
 - `main.tf`, `variables.tf`, `outputs.tf`, `versions.tf`: Terraform configuration
 - `app/`: Flask app, `requirements.txt`, `Dockerfile`
 - `test.sh`: connectivity and persistence test
+- `.github/workflows/ci-cd.yml`: GitHub Actions pipeline
