@@ -57,6 +57,12 @@ docker ps
 docker network inspect flask-redis-net
 ```
 
+If port 8000 is already in use, set another one before deploying. Both Terraform and `test.sh` read it:
+
+```bash
+export TF_VAR_app_host_port=8081
+```
+
 ## Test
 
 ```bash

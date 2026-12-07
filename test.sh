@@ -3,7 +3,11 @@
 # Exits nonzero on any failure.
 set -euo pipefail
 
-APP_URL="${APP_URL:-http://localhost:8000}"
+# Run from the repo root so `terraform apply` below uses this configuration
+cd "$(dirname "$0")"
+
+# Honors the same TF_VAR_app_host_port that Terraform reads, so the apply below keeps the port
+APP_URL="${APP_URL:-http://localhost:${TF_VAR_app_host_port:-8000}}"
 HITS="${HITS:-5}"
 
 pass() { printf '  \033[32mPASS\033[0m %s\n' "$1"; }
