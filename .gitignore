@@ -1,0 +1,27 @@
+# Terraform state, plans and provider downloads
+.terraform/
+*.tfstate
+*.tfstate.*
+*.tfplan
+tfplan
+crash.log
+crash.*.log
+override.tf
+override.tf.json
+*_override.tf
+*_override.tf.json
+.terraformrc
+terraform.rc
+
+# Variable files and credentials (may contain secrets)
+*.tfvars
+*.tfvars.json
+.env
+*.pem
+*.key
+
+# Python / OS
+__pycache__/
+*.pyc
+.venv/
+.DS_Store
