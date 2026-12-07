@@ -1,0 +1,103 @@
+name: CI/CD
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-cd-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build-deploy-test:
+    name: Build, deploy and test
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    env:
+      TF_IN_AUTOMATION: "true"
+      TF_INPUT: "false"
+    defaults:
+      run:
+        shell: bash   # runs with -eo pipefail so a failing test.sh fails the step
+
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Terraform
+        uses: hashicorp/setup-terraform@v3
+        with:
+          terraform_version: 1.17.3
+          terraform_wrapper: false
+
+      - name: Show tool versions
+        run: |
+          terraform version
+          docker version
+          docker ps
+
+      # ---------- Build ----------
+      - name: Check Python syntax
+        run: python3 -m py_compile app/app.py
+
+      - name: Build application image
+        run: docker build -t flask-redis-app:latest -t flask-redis-app:${{ github.sha }} app
+
+      - name: Smoke test the image
+        run: docker run --rm flask-redis-app:${{ github.sha }} python -c "import app; print('app imports OK')"
+
+      # ---------- Deploy ----------
+      - name: Terraform init
+        id: init
+        run: terraform init
+
+      - name: Terraform fmt
+        run: terraform fmt -check -recursive
+
+      - name: Terraform validate
+        run: terraform validate
+
+      - name: Terraform plan
+        run: terraform plan -out=tfplan
+
+      - name: Terraform apply
+        run: terraform apply tfplan
+
+      - name: Show deployed infrastructure
+        run: |
+          terraform output
+          docker ps --filter network=flask-redis-net
+          docker network inspect flask-redis-net --format '{{range .Containers}}{{.Name}} {{.IPv4Address}}{{"\n"}}{{end}}'
+          docker volume inspect redis-data --format 'volume {{.Name}} mounted at {{.Mountpoint}}'
+
+      # ---------- Test ----------
+      - name: Test application
+        run: |
+          ./test.sh | tee test-output.txt
+          {
+            echo "## Deployment test"
+            echo '```'
+            curl -fsS http://localhost:8000/health; echo
+            cat test-output.txt
+            echo '```'
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Second plan reports no changes
+        run: terraform plan -detailed-exitcode
+
+      - name: Container logs
+        if: failure()
+        run: |
+          docker logs flask-app || true
+          docker logs redis || true
+
+      # ---------- Clean up ----------
+      - name: Terraform destroy
+        if: always() && steps.init.outcome == 'success'
+        run: terraform destroy -auto-approve

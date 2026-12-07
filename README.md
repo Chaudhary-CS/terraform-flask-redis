@@ -1,6 +1,9 @@
 # Terraform + Docker: Flask and Redis with persistent data
 
-**Option 2: Persistent Application Database**
+[![CI/CD](https://github.com/Chaudhary-CS/terraform-flask-redis/actions/workflows/ci-cd.yml/badge.svg)](https://github.com/Chaudhary-CS/terraform-flask-redis/actions/workflows/ci-cd.yml)
+
+**Option 2: Persistent Application Database**, extended with a GitHub Actions CI/CD pipeline
+(deployment environment: local Docker).
 
 A small Flask app counts page visits in Redis. Terraform creates both containers, a user-defined
 Docker network, and a named volume for Redis. Redis runs with append-only persistence (AOF), so if
@@ -60,6 +63,21 @@ It exits with a nonzero code if any step fails.
 ```bash
 terraform destroy
 ```
+
+## CI/CD pipeline
+
+`.github/workflows/ci-cd.yml` runs on every push and pull request to `main`, and can also be started
+manually from the Actions tab (`workflow_dispatch`). It runs on a GitHub-hosted Ubuntu runner, and
+Terraform's Docker provider deploys to that runner's Docker engine, so no secrets or cloud credentials
+are needed.
+
+1. Check out the repo, install Terraform, print tool versions
+2. Check Python syntax, `docker build` the app image, smoke test it
+3. `terraform init`, `fmt -check`, `validate`, `plan`, `apply`
+4. Show the running containers, network and volume
+5. Run `test.sh` (results are also written to the run summary)
+6. `terraform plan -detailed-exitcode` to confirm there is no drift
+7. `terraform destroy` (always runs, so the runner is left clean)
 
 ## Files
 
