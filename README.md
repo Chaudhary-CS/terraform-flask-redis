@@ -72,9 +72,10 @@ Terraform's Docker provider deploys to that runner's Docker engine, so no secret
 are needed.
 
 1. Check out the repo, install Terraform, print tool versions
-2. Check Python syntax, `docker build` the app image, smoke test it
-3. `terraform init`, `fmt -check`, `validate`, `plan`, `apply`
-4. Show the running containers, network and volume
+2. Check Python syntax, `docker build` the app image as `flask-redis-app:<commit-sha>`, smoke test it
+3. `terraform init`, `fmt -check`, `validate`, `plan`, `apply`. The pipeline sets `TF_VAR_app_image` so
+   Terraform deploys that exact image instead of building its own
+4. Show the running containers, network and volume, and check that `flask-app` runs the image built in step 2
 5. Run `test.sh` (results are also written to the run summary)
 6. `terraform plan -detailed-exitcode` to confirm there is no drift
 7. `terraform destroy` (always runs, so the runner is left clean)

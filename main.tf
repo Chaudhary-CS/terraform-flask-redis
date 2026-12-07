@@ -23,11 +23,17 @@ resource "docker_image" "redis" {
   keep_locally = true
 }
 
+# By default Terraform builds the app image from app/. When app_image is set (the CI pipeline
+# passes the image it just built, tagged with the commit SHA), Terraform deploys that image as is.
 resource "docker_image" "app" {
-  name = "flask-redis-app:latest"
+  name         = var.app_image != "" ? var.app_image : "flask-redis-app:latest"
+  keep_locally = var.app_image != ""
 
-  build {
-    context = local.app_dir
+  dynamic "build" {
+    for_each = var.app_image == "" ? [1] : []
+    content {
+      context = local.app_dir
+    }
   }
 
   triggers = {

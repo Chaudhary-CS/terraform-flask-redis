@@ -10,6 +10,12 @@ variable "app_host_port" {
   default     = 8000
 }
 
+variable "app_image" {
+  description = "Prebuilt app image to deploy (e.g. flask-redis-app:<commit-sha>). Leave empty to build from app/"
+  type        = string
+  default     = ""
+}
+
 variable "redis_image" {
   description = "Redis image tag"
   type        = string
