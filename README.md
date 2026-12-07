@@ -1,52 +1,35 @@
-# Terraform + Docker: Persistent Flask/Redis App
+# Terraform + Docker: Flask and Redis with persistent data
 
-**Selected option:** Option 2 – Persistent Application Database (Flask + Redis)
+**Option 2: Persistent Application Database**
 
-A Flask web app counts visits in Redis. Terraform provisions both containers, a user-defined
-Docker network, and a named volume. Redis runs with append-only file (AOF) persistence on that
-volume, so the data survives when the database container is destroyed and recreated.
+A small Flask app counts page visits in Redis. Terraform creates both containers, a user-defined
+Docker network, and a named volume for Redis. Redis runs with append-only persistence (AOF), so if
+the Redis container is lost, `terraform apply` brings it back and the counter is still there.
 
-**Industry relevance:** stateless app tiers are disposable, but the data tier must survive
-crashes, redeploys, and image upgrades. Separating container lifecycle from data lifecycle
-(named volume + AOF) and letting Terraform restore the desired state is how production teams
-recover from a lost database container without losing data.
+Why it matters: in production the app containers are disposable but the database is not. Keeping
+the data on a volume, separate from the container, and letting Terraform rebuild the container from
+code is a common way to recover from a crashed or replaced database without losing data.
 
-## Architecture
+## What Terraform creates
 
-```
- host 127.0.0.1:8000
-        │
- ┌──────▼──────┐   flask-redis-net (bridge)   ┌───────────────┐
- │  flask-app  │ ───── redis:6379 (by name) ─▶│     redis     │
- │  Flask +    │                              │ appendonly=yes│
- │  gunicorn   │                              └──────┬────────┘
- └─────────────┘                                     │ /data
-                                             named volume: redis-data
-```
+- `flask-redis-net`: user-defined bridge network for both containers
+- `redis-data`: named volume mounted at `/data` in Redis (holds the AOF files)
+- `redis`: Redis 7 with `--appendonly yes`, no port published to the host
+- `flask-app`: the Flask app (built from `app/`), connects to Redis using the hostname `redis`,
+  published on `127.0.0.1:8000` only
 
-| Resource | Purpose |
-|---|---|
-| `docker_network.app_net` | User-defined bridge network `flask-redis-net` |
-| `docker_volume.redis_data` | Named volume `redis-data` holding Redis' AOF files |
-| `docker_container.redis` | Redis 7, AOF enabled, **no host port** |
-| `docker_container.app` | Flask app, reaches Redis via hostname `redis`, published on `127.0.0.1:8000` only |
-| `docker_image.app` | Built from `app/`, rebuilt automatically when source files change |
+App endpoints: `/` increments and returns the counter, `/count` reads it, `/health` checks the
+Redis connection and that AOF is on.
 
-Endpoints: `/` (increment and return the counter), `/count` (read only), `/health` (Redis reachability and AOF status).
+## Deploy
 
-## Prerequisites
-
-Terraform ≥ 1.5 and Docker running locally.
+Requires Terraform and Docker.
 
 ```bash
 terraform version
 docker version
 docker ps
-```
 
-## Deploy
-
-```bash
 terraform init
 terraform fmt
 terraform validate
@@ -57,11 +40,7 @@ docker ps
 docker network inspect flask-redis-net
 ```
 
-If port 8000 is already in use, set another one before deploying. Both Terraform and `test.sh` read it:
-
-```bash
-export TF_VAR_app_host_port=8081
-```
+If port 8000 is taken, run `export TF_VAR_app_host_port=8081` first. Terraform and `test.sh` both use it.
 
 ## Test
 
@@ -69,18 +48,12 @@ export TF_VAR_app_host_port=8081
 curl http://localhost:8000/health
 curl http://localhost:8000/
 ./test.sh
+terraform plan     # should say: No changes
 ```
 
-`test.sh` verifies, and exits nonzero on any failure:
-
-1. Flask reaches Redis by hostname and AOF persistence is on (`/health`).
-2. `redis` resolves through Docker DNS inside `flask-app` and answers `PING`.
-3. Five requests increment the counter.
-4. The Redis container is removed (`docker rm -f redis`).
-5. `terraform apply` recreates it.
-6. The counter has the same value as before and keeps counting.
-
-After the test, `terraform plan` reports **No changes**.
+`test.sh` checks that Flask reaches Redis by name, sends 5 requests, deletes the Redis container,
+runs `terraform apply` to recreate it, and confirms the counter has the same value afterwards.
+It exits with a nonzero code if any step fails.
 
 ## Destroy
 
@@ -90,11 +63,6 @@ terraform destroy
 
 ## Files
 
-```
-main.tf          network, volume, images, containers
-variables.tf     network name, host port, Redis image
-outputs.tf       app URL, network and volume names
-versions.tf      Terraform and Docker provider versions
-app/             Flask app, requirements, Dockerfile
-test.sh          automated networking and persistence test
-```
+- `main.tf`, `variables.tf`, `outputs.tf`, `versions.tf`: Terraform configuration
+- `app/`: Flask app, `requirements.txt`, `Dockerfile`
+- `test.sh`: connectivity and persistence test
